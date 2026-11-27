@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Para mi bebé</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--fondo:#0d0710;--texto:#f6e8ee;--suave:#b79aa8;--acento:#ff7aa8;--borde:#3a2536;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 45%,#2a1226 0%,var(--fondo) 70%);color:var(--texto);
+font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;overflow:hidden}
+h1{margin:14px 16px 0;text-align:center;font:italic 500 clamp(1.8rem,5vw,3rem)/1.1 "Cormorant Garamond",Georgia,serif;color:var(--acento);letter-spacing:.02em}
+main{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#msg{text-align:center;min-height:2.6em;margin:0 16px;font:italic 500 clamp(1.05rem,2.6vw,1.5rem)/1.3 "Cormorant Garamond",Georgia,serif}
+#firma{text-align:center;color:var(--suave);font-size:.85rem;margin:2px 0 8px}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px 12px}
+button{background:transparent;color:var(--texto);border:1px solid var(--borde);border-radius:999px;padding:8px 14px;font:inherit;font-size:.9rem;cursor:pointer}
+button:hover{border-color:var(--acento)}
+button:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+</style>
+</head>
+<body>
+<h1 id="titulo"></h1>
+<main><canvas id="c" aria-label="Ramo de flores girando"></canvas></main>
+<p id="msg" aria-live="polite"></p>
+<p id="firma"></p>
+<nav>
+<button id="bPausa">Pausar</button>
+<button id="bMas">Más rápido</button>
+<button id="bMenos">Más lento</button>
+<button id="bInv">Invertir giro</button>
+<button id="bSig">Siguiente mensaje</button>
+</nav>
+<script>
+// ---------- PERSONALIZA AQUÍ ----------
+const TITULO = "Con mucho carño";
+const MENSAJES = [
+  "No necesito primavera para florecer, porque tú…",
+  "…eres mi primavera todos los días.",
+  "Cada flor es un motivo por el que te quiero.",
+  "Gracias por existir.",
+  "Te quiero."
+];
+const FIRMA = " ♥";
+const NUM_FLORES = 14, DENSIDAD = 260;
+// --------------------------------------
+document.getElementById("titulo").textContent = TITULO;
+document.getElementById("firma").textContent = FIRMA;
+
+const GRAD = [" ", "·", "∘", "♡", "♡", "♥", "♥", "❥", "✿", "❤"];
+const HUES = new Array(350, 330, 340, 315, 0, 355, 325, 290, 345, 15);
+const rotY = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [c*p[0] + s*p[2], p[1], -s*p[0] + c*p[2]]; };
+const rotX = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [p[0], c*p[1] - s*p[2], s*p[1] + c*p[2]]; };
+const norm = v => { const n = Math.hypot(...v) || 1; return v.map(x => x/n); };
+const alinear = (p, e) => rotY(rotX(p, Math.acos(Math.max(-1, Math.min(1, e[1])))), Math.atan2(e[0], e[2]));
+
+let semilla = 7;
+const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+
+// Función mejorada para darle forma de pétalos definidos a cada flor
+function flor(c, e, tam, hue, n) {
+  const out = [], dorado = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const t = (i + 1) / n;
+    const th = i * dorado;
+    const ondaPetalo = Math.abs(Math.cos(2.5 * th + t * 2.2));
+    const r = tam * Math.sqrt(t) * (0.55 + 0.65 * ondaPetalo);
+    const y = tam * 0.85 * Math.pow(t, 1.4) - tam * 0.25 * ondaPetalo;
+    
+    const p = alinear([r * Math.cos(th), y, r * Math.sin(th)], e);
+    const brillo = Math.min(0.98, 0.30 + 0.50 * t + 0.25 * ondaPetalo);
+    out.push([c[0] + p[0], c[1] + p[1], c[2] + p[2], hue, 90, brillo]);
+  }
+  return out;
+}
+
+function escena() {
+  const pts = [], base = [0, -2.3, 0], dirs = [[0, 1, 0]];
+  [[0.44, 5, 0], [0.82, 8, 0.5]].forEach(([phi, cant, off]) => {
+    for (let k = 0; k < cant; k++) {
+      const th = k / cant * Math.PI * 2 + off;
+      dirs.push(norm([Math.sin(phi)*Math.cos(th), Math.cos(phi), Math.sin(phi)*Math.sin(th)]));
+    }
+  });
+  dirs.slice(0, NUM_FLORES).forEach((d, i) => {
+    const L = 3.3 + (rnd() - 0.5) * 0.35, c = base.map((b, j) => b + d[j]*L);
+    pts.push(...flor(c, d, 0.68 + rnd()*0.18, HUES[i % HUES.length], DENSIDAD));
+    for (let s = 0; s < 26; s++) { // tallo
+      const t = s / 25, curva = Math.sin(t*Math.PI) * 0.12;
+      pts.push([base[0] + (c[0]-base[0])*t + curva, base[1] + (c[1]-base[1])*t, base[2] + (c[2]-base[2])*t, 130, 65, 0.45]);
+    }
+  });
+  for (let i = 0; i < 360; i++) { // papel envoltorio
+    const t = rnd(), th = rnd() * Math.PI * 2, r = 1.55 * t;
+    pts.push([r*Math.cos(th), -1.6*(1-t) - 0.6, r*Math.sin(th), 340, 20, 0.25 + 0.35*t]);
+  }
+  return pts;
+}
+const PUNTOS = escena();
+
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W = 0, H = 0, fs = 12, cw = 7, ch = 12, cols = 0, rows = 0, parts = [];
+function medir() {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  W = r.width; H = r.height; cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fs = Math.max(9, Math.min(16, Math.min(W / 68, H / 32)));
+  cw = fs * 0.62; ch = fs; cols = Math.floor(W / cw); rows = Math.floor(H / ch);
+  parts = Array.from({length: 26}, () => nuevaP(true));
+}
+function nuevaP(inicio) {
+  return {x: Math.random()*W, y: inicio ? Math.random()*H : -10, vy: 25 + Math.random()*45, vx: (Math.random()-0.5)*20,
+    f: Math.random()*6.28, c: "♥♥♡✿·"[Math.floor(Math.random()*5)], h: 330 + Math.random()*30};
+}
+addEventListener("resize", medir); medir();
+
+// --- CONTROL DE ROTACIÓN MANUAL Y AUTOMÁTICA ---
+let angY = 0, angX = 0.15;
+let arrastrando = false, ultX = 0, ultY = 0;
+let vel = 0.6, sentido = 1, pausa = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let idx = 0, escritos = 0;
+
+cv.style.cursor = "grab";
+
+const iniciarArrastre = (x, y) => {
+  arrastrando = true;
+  ultX = x;
+  ultY = y;
+  cv.style.cursor = "grabbing";
+};
+
+const moverArrastre = (x, y) => {
+  if (!arrastrando) return;
+  const dx = x - ultX;
+  const dy = y - ultY;
+  angY += dx * 0.008;
+  angX += dy * 0.008;
+  angX = Math.max(-1.3, Math.min(1.3, angX));
+  ultX = x;
+  ultY = y;
+};
+
+const terminarArrastre = () => {
+  arrastrando = false;
+  cv.style.cursor = "grab";
+};
+
+// Eventos para Mouse (PC)
+cv.addEventListener("mousedown", e => iniciarArrastre(e.clientX, e.clientY));
+addEventListener("mousemove", e => moverArrastre(e.clientX, e.clientY));
+addEventListener("mouseup", terminarArrastre);
+
+// Eventos para Pantalla Táctil (Celular / Tablet)
+cv.addEventListener("touchstart", e => {
+  if (e.touches.length === 1) iniciarArrastre(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+addEventListener("touchmove", e => {
+  if (arrastrando && e.touches.length === 1) {
+    moverArrastre(e.touches[0].clientX, e.touches[0].clientY);
+  }
+}, { passive: true });
+addEventListener("touchend", terminarArrastre);
+
+// --- BOTONES Y TECLADO ---
+const msgEl = document.getElementById("msg"), bPausa = document.getElementById("bPausa");
+const act = () => bPausa.textContent = pausa ? "Girar" : "Pausar";
+const togglePausa = () => { pausa = !pausa; act(); };
+const siguiente = () => { idx = (idx + 1) % MENSAJES.length; escritos = 0; };
+const acciones = {
+  bPausa: togglePausa,
+  bMas: () => vel = Math.min(6, vel + 0.2),
+  bMenos: () => vel = Math.max(0.1, vel - 0.2),
+  bInv: () => sentido *= -1,
+  bSig: siguiente
+};
+for (const id in acciones) {
+  const el = document.getElementById(id);
+  if (el) el.onclick = acciones[id];
+}
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); togglePausa(); }
+  else if (k === "+" || k === "=") acciones.bMas();
+  else if (k === "-" || k === "_") acciones.bMenos();
+  else if (k === "r") acciones.bInv();
+  else if (k === "n") siguiente();
+  else if (k === "arrowleft") angY -= 0.12;
+  else if (k === "arrowright") angY += 0.12;
+  else if (k === "arrowup") angX = Math.max(-1.3, angX - 0.12);
+  else if (k === "arrowdown") angX = Math.min(1.3, angX + 0.12);
+});
+act();
+
+let previo = performance.now();
+function dibujar(ahora) {
+  const dt = Math.min(0.05, (ahora - previo) / 1000); previo = ahora;
+  if (!pausa && !arrastrando) angY += sentido * vel * dt;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = fs + "px 'Courier New',monospace"; ctx.textBaseline = "top";
+
+  const zb = new Float32Array(cols * rows).fill(-1e9), cel = new Array(cols * rows);
+  const sy = rows * 0.115, sx = sy * (ch / cw), cx = cols / 2, cy = rows * 0.47;
+  for (const q of PUNTOS) {
+    let p = rotX(rotY([q[0], q[1], q[2]], angY), angX);
+    const k = 9 / (9 + p[2]);
+    const X = Math.floor(cx + p[0] * sx * k), Y = Math.floor(cy - p[1] * sy * k);
+    if (X < 0 || X >= cols || Y < 0 || Y >= rows) continue;
+    const i = Y * cols + X;
+    if (-p[2] > zb[i]) { zb[i] = -p[2]; cel[i] = [q[3], q[4], q[5] * (0.75 + 0.25 * (-p[2] / 3.5 + 0.5))]; }
+  }
+  for (let i = 0; i < cel.length; i++) {
+    const c = cel[i]; if (!c) continue;
+    const l = Math.max(0, Math.min(0.999, c[2]));
+    ctx.fillStyle = "hsl(" + c[0] + " " + c[1] + "% " + (28 + l * 42) + "%)";
+    ctx.fillText(GRAD[Math.max(1, Math.floor(l * GRAD.length))], (i % cols) * cw, Math.floor(i / cols) * ch);
+  }
+  ctx.font = (fs * 1.3) + "px sans-serif";
+  for (const p of parts) {
+    p.y += p.vy * dt; p.x += (p.vx + Math.sin(ahora / 650 + p.f) * 14) * dt;
+    if (p.y > H) Object.assign(p, nuevaP(false));
+    ctx.fillStyle = "hsl(" + p.h + " 90% 70%)"; ctx.fillText(p.c, p.x, p.y);
+  }
+  const m = MENSAJES[idx];
+  escritos = Math.min(m.length, escritos + 22 * dt);
+  msgEl.textContent = m.slice(0, Math.floor(escritos));
+  requestAnimationFrame(dibujar);
+}
+requestAnimationFrame(dibujar);
+
+
+</script>
+</body>
+</html>
